@@ -1,0 +1,1 @@
+Now, I am setting up the Auth0, should I first set up Auth0, or first get the Entire git forge and then create new Gemini key
