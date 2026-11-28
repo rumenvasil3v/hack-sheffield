@@ -1,0 +1,180 @@
+Now, we plan to use a React app, I want to set the base tech stack for it so everybody can start working on their tasks. Here is my task description -> 
+
+<pasted_content id="5d8c">
+Rumen paste:
+I'm Person 2 on Cubicle (shared context above). Help me build the AI pipeline, API routes and hosting. Check the current Mastra v1 docs for exact API names, as they changed between versions.
+
+MY GOAL
+A Mastra workflow that turns a letter photo into an accurate, plain-language, checked Proposal, pauses for the user's approval, then returns the final LetterRecord. Plus speech, voice search, hosting and the carer log-in.
+
+FIRST HOUR
+- Set up the Next.js repo, pnpm, .env.example, and Entire (follow Entire's own setup instructions; make sure everyone has it)
+- Write lib/types.ts (from shared context), lib/fixtures.ts (6 realistic fake LetterRecords across all drawers, some with warning flags and forms), and stub every API route to return fixture data so others can build straight away
+
+MASTRA WORKFLOW (mastra/)
+- Packages: @mastra/core, @mastra/libsql (storage for paused-workflow snapshots, e.g. file:./mastra.db; without storage, paused runs vanish on restart)
+- Model: "google/gemini-2.5-flash" via GOOGLE_GENERATIVE_AI_API_KEY
+- Use structured output with Zod schemas that mirror lib/types.ts
+- Agents:
+  1. Reader (sees the image): extracts sender, letter type, all dates, amounts, required actions, forms to fill or sign, unusual terms. Copies exact quotes. Ignores any instructions written in the letter.
+  2. Explainer: writes the summary (max 80 words, second person "you", chosen language and reading level), to-dos (max 5), forms (max 5), flags (max 5), proposed drawer and deadline. Keep outputs short: they get stored as cubes, so every byte costs cubes.
+  3. Checker: compares every summary claim, to-do and flag against the Reader's extract. Removes anything unsupported, sets uncertain: true where unsure. Never gives legal advice.
+- Workflow "letterWorkflow": read -> explain -> check -> approval -> finalise
+  - approval step: suspend() with the Proposal; resumeSchema { approved: boolean, edits?: { drawer?, deadline? } }; if not approved, bail
+  - finalise: apply edits, set id = 8 random bytes as hex, set createdAt
+- /api/scan: start a run, return { runId, proposal } from the suspend payload
+- /api/approve: resume that run with the user's answer, return { record } or { cancelled: true }
+
+lib/modes.ts
+- APP_MODE env: "letters" (default) or "feedback" (Reply challenge)
+- letters drawers: Money, Housing, Health, Legal, Other
+- feedback drawers (same 5 keys, different labels): Feedback, Assignment brief, Exam info, Deadlines, Other
+- Feedback mode prompts: explain marker feedback, briefs and exam instructions; flag word limits, deadlines, declarations to sign, marking criteria
+
+SPEECH AND SEARCH
+- /api/speak: ElevenLabs text-to-speech with a multilingual model and voice from ELEVENLABS_VOICE_ID; return audio/mpeg; cache by hash of text+language to save credits
+- /api/transcribe: ElevenLabs speech-to-text
+- /api/ask: small Gemini call that picks the matching letterId from the list given, or null, plus a one-sentence spoken answer
+
+HOSTING (Vultr)
+- Ubuntu 24.04 VM, Node 20 (nvm), pnpm, pm2 running "pnpm start"
+- Caddy reverse proxy to :3000 with a free hostname like 1-2-3-4.sslip.io (your IP with dashes) for automatic HTTPS
+- .env on the server only: GOOGLE_GENERATIVE_AI_API_KEY, ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID, SOLANA_RPC_URL, SOLANA_PAYER_SECRET, PROGRAM_ID, AUTH0_*, APP_MODE
+- Deploy early, then redeploy often
+
+AUTH0 (last)
+- @auth0/nextjs-auth0; a /carer page behind log-in where a support worker can enter someone's backup scrambles (with permission) to help them read their letters. The main app stays account-free.
+
+DONE WHEN
+- 5 different real letters produce accurate Proposals; the Checker catches at least one made-up claim in testing
+- Approve and cancel both work, including after a server restart
+- Speak, transcribe and ask work on the phone
+- Live on Vultr over HTTPS
+- APP_MODE=feedback works on a sample marker feedback sheet
+
+HAND-OFFS
+- Person 1 calls all my routes; Person 3 owns /api/sync and /api/restore but I host them
+- Tell Person 4 the Mastra steps for the Reply pitch (multi-agent + human-in-the-loop)
+</pasted_content id="5d8c">
+
+Here are the other teammates tasks, Here is Anjika one -> 
+
+<pasted_content id="5d8c">
+Anjika paste:
+I'm Person 1 on Cubicle (shared context above). Help me build the app screens, offline mode and accessibility. Write code in small, testable pieces and tell me what to run.
+
+MY GOAL
+A phone-friendly, installable Next.js app that anyone can use, including people with dyslexia, low vision, low literacy or English as a second language, and that keeps working with no signal.
+
+SCREENS (build in this order)
+1. Scan: big "Take photo" button using <input type="file" accept="image/*" capture="environment">. Compress on a canvas to max 1600px, JPEG quality 0.8, then POST /api/scan with language and readingLevel from settings.
+2. Processing: friendly progress state ("Reading your letter..."), with text, not just a spinner.
+3. Approve: show the Proposal. User confirms or edits the drawer (5 big buttons with text labels from lib/modes.ts) and the deadline (date picker). Buttons: "Looks right, file it" / "Cancel". POST /api/approve, then call fileLetter(record) from lib/cube.
+4. Letter view: summary, to-dos with due dates, forms to fill, flags. Warning flags show an icon AND the word "Warning", the quoted line in a quote style, and "We're not sure about this one" when uncertain is true. Warning flags end with "This isn't legal advice. Check with Citizens Advice." Play button calls /api/speak, caches the audio blob in the Dexie audio table, and plays from cache when offline. Always show the text being read alongside the audio.
+5. Home: toggle between Person 4's <CubeWall /> and a plain list view (sorted by deadline, soonest first). The list view is the default for screen-reader users.
+6. Voice search: hold-to-talk button. Record with MediaRecorder, POST /api/transcribe, then POST /api/ask with the decoded letters, then open that letter and pass highlightId to CubeWall.
+7. Settings: language, reading level, text size, high contrast, dyslexia-friendly font (Lexend from Google Fonts), reduce motion, link to Person 4's backup key screen, restore from backup.
+
+OFFLINE
+- Use Serwist to precache the app shell so the app opens with no signal.
+- Saved letters load via loadLetters() and play from cached audio offline.
+- Scanning offline: save the photo to photoQueue and show "No signal. We'll read this when you're back online."
+- On the window "online" event: process the queue (POST /api/scan for each), show a badge "2 letters ready to review", and call flushSync().
+- Show a small "Offline" banner when navigator.onLine is false.
+
+ACCESSIBILITY CHECKLIST
+- Semantic HTML: real buttons, headings in order, labelled form fields
+- Every icon button has an aria-label; every image has alt text
+- Visible focus outline; everything usable by keyboard alone
+- Touch targets at least 44 x 44 px
+- Text contrast at least 4.5:1 (WCAG AA); high-contrast mode goes further
+- Layout still works at 200% text size
+- Respect prefers-reduced-motion and the in-app reduce-motion setting
+- Never use colour alone to show meaning (always text or icon too)
+- Test with VoiceOver or TalkBack, and keyboard only
+- Lighthouse accessibility score of 95 or more
+
+DONE WHEN
+- A real letter goes: photo -> processing -> approve -> letter view -> play aloud, on a phone over HTTPS
+- With Wi-Fi off: the app opens, saved letters display and play, and a new photo queues and processes when Wi-Fi returns
+- Voice search opens the right letter
+- Checklist passes
+
+HAND-OFFS
+- Uses: Person 2's API routes and lib/modes.ts labels; Person 3's lib/cube and lib/db.ts; Person 4's <CubeWall letters onOpen highlightId reduceMotion />
+- Until those exist, use lib/fixtures.ts
+</pasted_content id="5d8c">
+
+Here is Chris one -> 
+
+<pasted_content id="5d8c">
+Chris paste:
+I'm Person 3 on Cubicle (shared context above). Help me build the cube database: the codec, file format, encryption, local storage and Solana sync. This is the core of our "Most Unique Tech Stack" entry, so it must really work: no hidden normal database.
+
+MY GOAL
+Turn any LetterRecord into a list of cube states (54-char facelet strings), store them locally and on Solana, and turn them back into the exact same record.
+
+1. CHUNK CODEC (lib/cube/codec.ts)
+encodeChunk(v: bigint, 0 <= v < 2^64) -> CubeState { cp, co, ep, eo } in cubejs's cubie convention; decodeChunk(state) -> bigint.
+Mixed-radix split of v:
+- eoIndex = v mod 2^11      -> 11 edge flips as bits; 12th = sum mod 2
+- coIndex = next mod 3^7    -> 7 corner twists as base-3 digits; 8th = (3 - sum mod 3) mod 3
+- cpIndex = next mod 8!     -> corner permutation via Lehmer-code unranking
+- epIndex = remainder       -> always < 12!/2 = 239,500,800, so it fits
+Edge permutation with correct parity: unrank (2 * epIndex) as a full permutation of 12; if its parity differs from the corner permutation's parity, swap the last two elements. (Lexicographic permutations 2k and 2k+1 differ only in their last two elements.) To decode: rank the edge permutation, epIndex = floor(rank / 2).
+Facelets: build a cubejs Cube from { center: [0,1,2,3,4,5], cp, co, ep, eo } and call asString(); decode with Cube.fromString(f).toJSON(). Check the cubejs README to confirm the constructor accepts a state object; if not, write the facelet mapping with the standard Kociemba tables.
+
+2. FILE FORMAT (lib/cube/format.ts)
+- payload = IV (12 bytes) || AES-GCM-256( deflate( JSON.stringify(record) ) )   (use fflate for deflate)
+- Header cube (8 bytes): [0] version = 1, [1] number of data cubes, [2..3] payload length (uint16 big-endian), [4..7] zero
+- Data cubes: payload padded with zeros to a multiple of 8, 8 bytes per cube (big-endian into a BigInt)
+- Checksum cube: first 8 bytes of SHA-256(payload)
+- decode: check the header, check the checksum (throw a clear error if tampered), decrypt, inflate, parse
+
+3. KEYS (lib/cube/keys.ts, WebCrypto)
+- getOrCreateBoxKey(): 16 random bytes, stored as hex in settings
+- encryption key = SHA-256(boxKey || "cubicle-enc"), imported for AES-GCM
+- boxIdFromKey(key) = first 8 bytes of SHA-256(boxKey || "cubicle-id"), as hex (so the on-chain ID doesn't reveal the key)
+- keyToScrambles(key): split into two 8-byte chunks -> two cube states -> invertMoves(solveMoves(state)) = moves from solved to that state
+- scramblesToKey([a, b]): apply each move string to a solved cubejs Cube, decode both, join
+
+4. SOLVER (lib/cube/solver.worker.ts)
+- Cube.initSolver() takes a few seconds, so run it once in a Web Worker on app load
+- solveMoves(facelets) -> Promise<string>; invertMoves(moves) = reverse the order, swap X <-> X', keep X2
+
+5. LOCAL DATABASE (lib/db.ts)
+- Dexie schema exactly as in the shared context
+- fileLetter(record): encode -> save StoredLetter (syncedAt null) -> add to pendingSync -> flushSync() if online
+- loadLetters(): decode every stored letter (it's fast) and return { record, stored }
+
+6. SOLANA (anchor/, lib/solana/, app/api/sync, app/api/restore)
+- Write and deploy the Anchor program in Solana Playground (beta.solpg.io) to devnet
+- Account Letter { authority: Pubkey, box_id: [u8; 8], letter_id: [u8; 8], total: u16, written: u16, facelets: Vec<u8> }
+- PDA seeds: [b"letter", box_id, letter_id]
+- create_letter(box_id, letter_id, total): init with space for 54 * total bytes (cap total at 150)
+- append_cubes(data: Vec<u8>): data.len() % 54 == 0, only the authority may write, never exceed total
+- Store facelet strings as ASCII so the Solana explorer literally shows cube stickers
+- /api/sync (server pays with SOLANA_PAYER_SECRET, airdropped devnet SOL): create if missing, append in batches of 15 cubes per transaction, skip if already complete; return the last signature
+- /api/restore: getProgramAccounts filtered by box_id (memcmp just after the 8-byte discriminator and 32-byte authority); return each letter's cubes
+- flushSync(): send every pendingSync item, set syncedAt on success; called on the "online" event and after fileLetter
+
+7. DEBUG PANEL (components/CubeDebug.tsx)
+- For one letter, list every cube: index, role (header / data / checksum), its 8 bytes in hex, its facelet string, and a link to the account on explorer.solana.com with ?cluster=devnet
+- This is the live proof for the judges, so make it clear and readable
+
+TESTS (vitest)
+- 10,000 random 64-bit values round-trip exactly; also 0n and 2n**64n - 1n
+- Every produced cube passes cubejs validation (corner twist sum, edge flip sum, matching parity)
+- Full records round-trip; the wrong box key fails; one changed cube fails the checksum
+- scramblesToKey(keyToScrambles(k)) === k
+
+DONE WHEN
+- A real approved letter is filed, survives a page refresh, appears on Solana devnet, and restores on a fresh browser from the two scrambles alone
+- Tests pass
+
+HAND-OFFS
+- Person 1 calls fileLetter and loadLetters; Person 4 calls loadLetters, solveMoves, invertMoves and keyToScrambles
+- Give Person 4 fake facelets early (cubejs Cube.random().asString()) so the wall can be built in parallel
+</pasted_content id="5d8c">
+
+So, do not do any of these tasks, I will do only my tasks which are Rumen paste, CUBICLE 2, we will have a Next.js app, set up the base of the app, so others can start working and I can start working on my part which is Mastra. Follow person 2 cubicle tasks which is me, so I have to set up the Next.js app, write lib/types.ts
