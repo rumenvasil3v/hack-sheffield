@@ -1,0 +1,1 @@
+Explain to me what is meant by API keys, is it like a way to access a service in my app so I can integrate it in my app?
