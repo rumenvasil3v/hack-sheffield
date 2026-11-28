@@ -1,0 +1,20 @@
+{
+  "tool_use_id": "toolu_01LY8Q2bsVFRJkvbnQQ1Q5aB",
+  "agent_id": "a329af7be5dc2b6a6",
+  "subagent_type": "web-fetch",
+  "task_description": "Fetch Entire CLI Windows install docs",
+  "files": [
+    "mastra/agents.ts",
+    "mastra/schemas.ts",
+    "mastra/workflow.ts"
+  ],
+  "token_usage": {
+    "input_tokens": 14,
+    "cache_creation_tokens": 48871,
+    "cache_read_tokens": 99717,
+    "output_tokens": 7648,
+    "api_call_count": 6
+  },
+  "started_at": "2026-11-28T17:35:13.939793669Z",
+  "completed_at": "2026-11-28T17:35:13.940057563Z"
+}
