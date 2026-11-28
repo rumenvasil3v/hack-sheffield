@@ -1,0 +1,1 @@
+I made the Gemini API key, now I am doing the ElevenLabs API key, activated pro subscription for 22 dollars using the key given by MLH
