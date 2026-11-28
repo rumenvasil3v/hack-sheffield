@@ -1,0 +1,1 @@
+For project choice when creating new API key should I just choose default project
