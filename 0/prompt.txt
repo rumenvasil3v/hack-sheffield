@@ -1,0 +1,1 @@
+Add ElevenLabs to my project: run `npx -y @elevenlabs/cli@latest onboard init` and follow what it prints. I put the key in .env.local, what should I include else, where can I find this voice ID.
