@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>beua6wumw</task-id>
+<tool-use-id>toolu_019xFBAiuizFVL8mCtA4SeLL</tool-use-id>
+<output-file>/tmp/claude-1000/-home-gd0t-hack-sheffield/f539b2cb-64e7-4956-ae34-84804f50fc15/tasks/beua6wumw.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait up to 3 min for scan result or log event" completed (exit code 0)</summary>
+</task-notification>
