@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>b1jm97hhj</task-id>
+<tool-use-id>toolu_01UdvhXAZJtxCnkqwp5A3ECJ</tool-use-id>
+<output-file>/tmp/claude-1000/-home-gd0t-hack-sheffield/f539b2cb-64e7-4956-ae34-84804f50fc15/tasks/b1jm97hhj.output</output-file>
+<status>completed</status>
+<summary>Background command "Start dev server and scan test letter" completed (exit code 0)</summary>
+</task-notification>
